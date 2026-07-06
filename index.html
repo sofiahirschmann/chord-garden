@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Chord Garden</title>
+    <meta name="description" content="Plant chords in a garden and watch the harmony pull them home. A music-theory toy, synthesized from scratch." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#127804;</text></svg>" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Crimson+Pro:ital,wght@0,300..700;1,300..700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="scene">
+      <!-- Reactive sky: washes shift with harmonic tension (main.js drives --tension) -->
+      <div id="sky" aria-hidden="true">
+        <div class="wash wash-a"></div>
+        <div class="wash wash-b"></div>
+        <div class="wash wash-tension"></div>
+        <svg id="sun" viewBox="0 0 200 200" aria-hidden="true">
+          <circle cx="100" cy="100" r="70" />
+        </svg>
+      </div>
+
+      <header id="masthead">
+        <h1>Chord Garden</h1>
+        <p id="hint">Plant a chord. Listen for where it wants to go.</p>
+        <div id="controls">
+          <label class="control">
+            <span class="control-label">Key</span>
+            <select id="key-picker" aria-label="Key"></select>
+          </label>
+          <button id="timbre-toggle" class="control" type="button" aria-label="Change instrument sound"></button>
+          <button id="replay" class="control" type="button" aria-label="Replay your garden">Replay</button>
+          <button id="clear" class="control" type="button" aria-label="Clear the garden">Clear</button>
+        </div>
+      </header>
+
+      <main id="stage">
+        <svg id="trellis" role="group" aria-label="Chord trellis — each blossom is a chord you can plant"></svg>
+      </main>
+
+      <div id="meadow" aria-label="Your planted chords">
+        <svg id="meadow-svg" aria-hidden="true"></svg>
+      </div>
+
+      <div id="tooltip" role="status" aria-live="polite" hidden></div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
