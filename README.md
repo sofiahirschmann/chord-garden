@@ -1,10 +1,18 @@
 # Chord Garden
 
-Plant chords in a garden and listen for where they want to go. Every chord you
-plant grows a watercolor flower in the meadow and lights up a living **tension
-trellis** — a circle-of-fifths ring where the pull each chord feels toward the
-next is drawn as a vine. Plant a G7 and watch the fat vine to C throb until you
-satisfy it; play the deceptive A minor instead and the garden reacts differently.
+Plant chords in a garden and feed it music to make it grow. Every chord you play
+sows a plant in the soil bed and lights up a living **tension trellis** — a
+circle-of-fifths ring where the pull each chord feels toward the next is drawn as
+a vine. Plant a G7 and watch the fat vine to C throb until you satisfy it; resolve
+it and the tonic's plant bursts into bloom. Play the deceptive A minor instead and
+the garden reacts differently.
+
+**Music is the food.** A plant is born as a sprout and climbs through stages —
+seedling, leafy juvenile, mature, flowering — as it's fed. Resolving a progression
+nourishes; wandering leaves seedlings. Different chord qualities grow different
+species, and not all of them flower: majors are flowering herbs, minors are leafy
+ferns, the diminished vii° is a spiky succulent, and the dominant V7 is a fruiting
+poppy.
 
 No goal, no score. A toy that secretly teaches functional harmony.
 
@@ -13,22 +21,24 @@ audio library. The only dependency is Vite.
 
 **Live demo:** https://sofiahirschmann.github.io/chord-garden/
 
-<!-- TODO: record a GIF planting V7 → I (watch the vine resolve) and embed it here -->
+<!-- TODO: record a GIF: play ii–V7–I and watch the tonic plant flower -->
 
 ## Play
 
-- **Click a blossom** on the trellis to plant that chord. Hold longer for a
-  bigger flower and a longer note.
+- **Click a blossom** on the trellis to plant that chord — it sprouts in the bed.
+  **Hold** to feed it so it grows taller.
+- **Resolve to grow.** Play a chord that answers the previous one's pull (a pollen
+  burst fires down the vine) and the new plant gets a growth burst. Keep resolving
+  and the bed flourishes.
 - **Watch the vines.** The chord you just planted lights its outgoing pulls,
-  thickest = strongest. Answer a pull (play its resolution) and a pollen burst
-  fires down the vine; deny it and the tension lingers and warms the sky.
-- **Change key** with the picker, **swap the instrument** between the soft
-  *Meadow* pad and the bright *Music box*, **Replay** your progression, or
-  **Clear** the bed.
-- Hover any chord for the theory behind its strongest pull.
+  thickest = strongest; deny a cadence and the tension lingers and warms the sky.
+- **Replay waters the bed** — each pass feeds every plant, so replaying a good
+  progression a few times matures the whole garden.
+- **Change key**, **swap the instrument** (*Meadow* pad / *Music box*), or
+  **Clear** the bed. Hover any chord for the theory behind its strongest pull.
 
-You can deep-link a progression to watch it bloom on load:
-`…/chord-garden/#play=1,4,5,1` (scale degrees 1–7).
+You can deep-link a progression to watch it grow on load:
+`…/chord-garden/#play=2,5,1,4,5,1` (scale degrees 1–7).
 
 ## How it works
 
@@ -77,24 +87,36 @@ the point:
 across all twelve keys, and the weight ordering `V7→I > V→vi > baseline`. The
 synth never touches theory and the renderers never compute it.
 
+### Growth is the reward
+
+Each plant carries a continuous `growth` (0..1) that's a smooth function of the
+energy it's been fed ([`src/config.js`](src/config.js) `growthFromEnergy`), so it
+grows visibly rather than snapping. Energy comes only from musical acts: a birth
+sprouts it, **holding** feeds it, a **resolution** into it (a real cadence, decided
+by the same tension edges the trellis draws) gives a growth burst, and each
+**Replay** pass waters the whole bed. Plants are generative
+([`src/plants.js`](src/plants.js)): species by chord quality, with leaf/frond/
+bloom counts and heights all interpolated by growth and a per-plant seed so no two
+are alike — leafy species (fern, succulent) never flower; flowering ones only bloom
+near maturity. The bed renders incrementally (an id→group map), so feeding rebuilds
+only the one plant that changed, with a growth-spurt.
+
 ### The look
 
-A watercolor field guide: an oat specimen plate above (where the trellis lives)
-and a wildflower meadow below, built from layered gradients and SVG-turbulence
-grain — no image assets. Flowers are generative
-([`src/flowers.js`](src/flowers.js)): petal count reads the chord's tones (six
-for triads, eight for sevenths), petal shape reads its quality (round major,
-teardrop minor, spiky diminished, flared dominant poppy), color reads quality,
-size reads how long you held it, and a per-flower seed means no two are alike.
-Unresolved tension tilts the sky warm and stirs a breeze; resolving it settles
-the scene. Respects `prefers-reduced-motion`.
+A botanical field guide in **Botanical naturals** — fern and moss greens, soil
+brown, terracotta, warm bloom accents, all light mode. A cream specimen plate above
+holds the trellis; a painterly soil bed below grows the plants, built from layered
+gradients and SVG-turbulence grain with no image assets. Each trellis node wears a
+mini of the species it grows. Unresolved tension tilts the sky warm and stirs a
+breeze through the bed; resolving it settles the scene. Respects
+`prefers-reduced-motion` (growth snaps between stages, no drift).
 
 ## Run it
 
 ```sh
 npm install
 npm run dev      # dev server
-npm test         # theory unit tests (node --test)
+npm test         # theory + growth unit tests (node --test)
 npm run build    # production build to dist/
 npm run preview  # serve the build
 ```
@@ -106,7 +128,7 @@ npm run preview  # serve the build
 | [`src/theory.js`](src/theory.js) | The brain: chords, Roman numerals, tension edges. Pure, tested. |
 | [`src/synth.js`](src/synth.js) | The instrument: voice pool, ADSR, compressor, reverb. |
 | [`src/graph.js`](src/graph.js) | The trellis: SVG ring, vine weights, pull/pulse motion. |
-| [`src/garden.js`](src/garden.js) | State: planted-chord sequence, the meadow. |
-| [`src/flowers.js`](src/flowers.js) | Generative watercolor flower SVG. |
-| [`src/main.js`](src/main.js) | Wiring: audio unlock, scheduler, input, the tension loop. |
-| [`src/config.js`](src/config.js) | Every tunable — timbre, tension weights, visuals. |
+| [`src/garden.js`](src/garden.js) | State + growth model (plant / feed / water) and the incremental bed renderer. |
+| [`src/plants.js`](src/plants.js) | Generative growth-staged plants — species by quality, form by growth. |
+| [`src/main.js`](src/main.js) | Wiring: audio unlock, scheduler, input, growth feeding, the tension loop. |
+| [`src/config.js`](src/config.js) | Every tunable — timbre, tension weights, growth curve, species, visuals. |

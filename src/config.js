@@ -67,7 +67,49 @@ export const VOICE_POOL_SIZE = 16;
 export const VISUAL = {
   tensionDecay: 0.35, // per second, how fast an unanswered pull fades
   windThreshold: 0.25, // scene tension above this stirs the breeze
-  holdGrowSeconds: 1.6, // press this long for a full-size flower
+  holdGrowSeconds: 1.6, // hold this long to fully feed a plant on one press
   minHold: 0.18, // shortest note the ear should get
-  maxFlowers: 48, // meadow prunes oldest beyond this
+};
+
+// Growth: music is the food. Energy accumulates per plant from musical acts;
+// growth (0..1) is a smooth function of energy so a plant grows visibly rather
+// than snapping between forms.
+export const GROWTH = {
+  birthEnergy: 0.32, // a fresh sprout the moment a chord is planted
+  resolutionBurst: 0.5, // extra energy when this chord RESOLVES the last one
+  deceptiveBurst: 0.14, // a denied cadence still nourishes a little
+  holdEnergyPerSec: 0.7, // sustaining a chord feeds the plant it just birthed
+  replayFeed: 0.18, // each Replay pass waters every plant that sounds
+  energyForFull: 1.1, // energy at which growth reaches 1.0 (mature + bloom)
+  maxPlants: 24, // the bed prunes the oldest beyond this
+};
+
+// Continuous growth (0..1) from accumulated energy, eased so early feeding
+// shows fast then tapers as the plant matures. Pure — unit tested.
+export function growthFromEnergy(energy) {
+  const t = Math.min(1, Math.max(0, energy / GROWTH.energyForFull));
+  return 1 - (1 - t) * (1 - t); // ease-out quad
+}
+
+// Named growth stages, for renderers and tooltips. Thresholds on growth (0..1).
+export const STAGES = [
+  { name: 'seed', from: 0.0 },
+  { name: 'sprout', from: 0.2 },
+  { name: 'juvenile', from: 0.45 },
+  { name: 'mature', from: 0.7 },
+];
+
+export function growthStage(growth) {
+  let stage = STAGES[0].name;
+  for (const s of STAGES) if (growth >= s.from) stage = s.name;
+  return stage;
+}
+
+// Species by chord quality. Leafy species (fern, succulent) never flower;
+// flowering/fruiting species only bloom near maturity.
+export const SPECIES = {
+  maj: { kind: 'herb', bloom: 'flower', leafShape: 'round', maxLeaves: 8 },
+  min: { kind: 'fern', bloom: 'none', leafShape: 'frond', maxLeaves: 8 },
+  dim: { kind: 'succulent', bloom: 'thistle', leafShape: 'spike', maxLeaves: 7 },
+  dom7: { kind: 'poppy', bloom: 'fruit', leafShape: 'round', maxLeaves: 6 },
 };

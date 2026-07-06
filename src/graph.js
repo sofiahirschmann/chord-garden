@@ -3,7 +3,7 @@
 // is handed by theory.js. It never computes theory. Motion (the pull throb,
 // the resolution pollen-burst) is presentation, so it lives here too.
 
-import { createFlower } from './flowers.js';
+import { createPlant } from './plants.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const VIEW = 1000;
@@ -15,8 +15,6 @@ const NODE_R = 62;
 // nodes are a fifth apart, so the baseline current is the ring itself and
 // the strong cadences (V→I, ii→V, vii°→I) are short, legible arcs.
 const RING_ORDER = [1, 4, 7, 3, 6, 2, 5];
-
-const QUALITY_TONES = { maj: 3, min: 3, dim: 3, dom7: 4 };
 
 function el(name, attrs = {}) {
   const node = document.createElementNS(SVG_NS, name);
@@ -120,21 +118,20 @@ export function createGraph(svg, { onPlant, onHover } = {}) {
 
       g.appendChild(el('circle', { class: 'halo', r: NODE_R + 8, fill: 'none' }));
 
-      // The node itself blooms: a watercolor seed-pod disc (quality color)
-      // crowned by a little flower whose petal shape reads the chord's
-      // quality — the node looks like what it plants. Everything that should
+      // The node shows a mini of the mature plant it grows: a watercolor
+      // seed-pod disc (quality color) crowned by that species at near-full
+      // growth — the node looks like what it plants. Everything that should
       // pulse on plant lives in .blossom, which carries NO positional
       // transform (a CSS transform animation would otherwise override it).
       const blossom = el('g', { class: 'blossom' });
       blossom.appendChild(el('circle', { class: `pod q-${chord.quality}`, r: NODE_R }));
 
-      const crown = createFlower({
+      const crown = createPlant({
         quality: chord.quality,
-        tones: QUALITY_TONES[chord.quality],
-        size: 0.3,
+        growth: 0.85,
         seed: chord.degree * 1013904223 + 7,
       });
-      crown.setAttribute('transform', `translate(0 ${(-NODE_R * 0.62).toFixed(1)}) scale(0.8)`);
+      crown.setAttribute('transform', `translate(0 ${(-NODE_R * 0.34).toFixed(1)}) scale(0.52)`);
       blossom.appendChild(crown);
       g.appendChild(blossom);
 
