@@ -21,7 +21,7 @@ audio library. The only dependency is Vite.
 
 **Live demo:** https://sofiahirschmann.github.io/chord-garden/
 
-<!-- TODO: record a GIF: play ii–V7–I and watch the tonic plant flower -->
+![Chord Garden — plant ii → V7 → I, watch the vine resolve and the tonic plant flower](media/demo.gif)
 
 ## Play
 
