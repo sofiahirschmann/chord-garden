@@ -1,13 +1,15 @@
 // Wiring. Owns the audio-clock lookahead scheduler (for replay), the rAF
 // visual loop (the tension scene), and the seed-packet shelf that drops up to
-// three key panels onto the plot. Each panel is its own tonal world (its own
-// tension + resolution); every plant they sow grows in one shared soil bed.
-// theory/synth/renderers stay ignorant of each other; this is where they meet.
+// three tonality panels onto the plot. All panels share one tonic; each is its
+// own mode (major, minor, dorian…), so the chords themselves change and you
+// hear the difference — and each is its own tonal world (own tension +
+// resolution). Every plant they sow grows in one shared soil bed. theory/synth/
+// renderers stay ignorant of each other; this is where they meet.
 
 import { createSynth } from './synth.js';
 import { createGraph } from './graph.js';
 import { createGarden, createBed } from './garden.js';
-import { diatonicChords, tensionEdges, pullsFrom, KEYS } from './theory.js';
+import { diatonicChords, tensionEdges, pullsFrom, KEYS, MODES, MODE_ORDER } from './theory.js';
 import { VISUAL, PRESETS, GROWTH } from './config.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -19,6 +21,7 @@ const scene = $('#scene');
 const shelf = $('#shelf');
 const plot = $('#plot');
 const plotEmpty = $('#plot-empty');
+const tonicPicker = $('#tonic-picker');
 const timbreBtn = $('#timbre-toggle');
 const replayBtn = $('#replay');
 const clearBtn = $('#clear');
@@ -30,9 +33,12 @@ const garden = createGarden();
 const bed = createBed($('#meadow-svg'));
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-const panels = []; // { id, key, chords, edges, graph, svg, card, lastDegree }
+let tonic = 'C'; // shared by every panel; the mode is what varies
+const panels = []; // { id, mode, chords, edges, graph, svg, card, lastDegree }
 let panelSeq = 1;
 let current = null; // { panelId, degree, record } — taps grow this until full
+
+const modeLabel = (mode) => MODES[mode].label.toLowerCase();
 
 // ---------------------------------------------------------------- scene ---
 let tension = 0;
@@ -55,51 +61,55 @@ function paintBed(growingId) {
 }
 
 // ---------------------------------------------------------------- panels ---
-function addKey(key) {
-  if (panels.length >= MAX_PANELS) {
-    flashHint('Three keys is the max — remove one to add another.');
-    return false;
-  }
-  if (panels.some((p) => p.key === key)) {
-    flashHint(`${key} major is already on the plot.`);
-    return false;
-  }
+function renderPanel(panel) {
+  panel.chords = diatonicChords(tonic, panel.mode);
+  panel.edges = tensionEdges(panel.chords);
+  panel.graph.render(panel.chords, panel.edges, { tonic, mode: modeLabel(panel.mode) });
+  panel.svg.setAttribute('aria-label', `${tonic} ${modeLabel(panel.mode)} chord trellis`);
+}
 
-  const chords = diatonicChords(key);
-  const edges = tensionEdges(chords);
+function addMode(mode) {
+  if (!MODES[mode]) return false;
+  if (panels.length >= MAX_PANELS) {
+    flashHint('Three tonalities is the max — remove one to add another.');
+    return false;
+  }
+  if (panels.some((p) => p.mode === mode)) {
+    flashHint(`${tonic} ${modeLabel(mode)} is already on the plot.`);
+    return false;
+  }
 
   const card = document.createElement('div');
   card.className = 'panel';
-  card.dataset.key = key;
+  card.dataset.mode = mode;
 
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('class', 'panel-trellis');
   svg.setAttribute('role', 'group');
-  svg.setAttribute('aria-label', `${key} major chord trellis`);
 
   const remove = document.createElement('button');
   remove.type = 'button';
   remove.className = 'panel-remove';
-  remove.setAttribute('aria-label', `Remove ${key} major`);
+  remove.setAttribute('aria-label', `Remove ${modeLabel(mode)}`);
   remove.textContent = '×';
 
   card.append(svg, remove);
   plot.insertBefore(card, plotEmpty);
 
-  const panel = { id: panelSeq++, key, chords, edges, svg, card, lastDegree: null, graph: null };
+  const panel = { id: panelSeq++, mode, chords: null, edges: null, svg, card, lastDegree: null, graph: null };
   panel.graph = createGraph(svg, {
     onPlant: (degree) => plant(panel, degree),
     onHover: (chord, e) => showTooltip(panel, chord, e),
   });
-  panel.graph.render(chords, edges);
+  renderPanel(panel);
 
-  remove.addEventListener('click', () => removeKey(panel));
+  remove.addEventListener('click', () => removePanel(panel));
   panels.push(panel);
   refreshPlot();
   return true;
 }
 
-function removeKey(panel) {
+function removePanel(panel) {
   panel.card.remove();
   const i = panels.indexOf(panel);
   if (i >= 0) panels.splice(i, 1);
@@ -107,13 +117,22 @@ function removeKey(panel) {
   refreshPlot();
 }
 
+function setTonic(next) {
+  tonic = next;
+  current = null;
+  panels.forEach((p) => {
+    p.lastDegree = null;
+    renderPanel(p);
+  });
+}
+
 function refreshPlot() {
   plot.dataset.count = panels.length;
   plotEmpty.hidden = panels.length > 0;
-  const keysOnPlot = new Set(panels.map((p) => p.key));
+  const modesOnPlot = new Set(panels.map((p) => p.mode));
   const full = panels.length >= MAX_PANELS;
   shelf.querySelectorAll('.packet').forEach((pk) => {
-    const used = keysOnPlot.has(pk.dataset.key);
+    const used = modesOnPlot.has(pk.dataset.mode);
     pk.classList.toggle('used', used);
     pk.setAttribute('aria-disabled', String(used || full));
   });
@@ -199,18 +218,18 @@ function nourish(panel, degree, plantId) {
 // --------------------------------------------------------- seed packets ---
 function buildShelf() {
   shelf.replaceChildren(
-    ...KEYS.map((key) => {
+    ...MODE_ORDER.map((mode) => {
       const pk = document.createElement('button');
       pk.type = 'button';
       pk.className = 'packet';
-      pk.dataset.key = key;
-      pk.setAttribute('aria-label', `Add ${key} major`);
-      pk.innerHTML = `<span class="packet-key">${key}</span><span class="packet-sub">major</span>`;
-      pk.addEventListener('pointerdown', (ev) => startPacketDrag(ev, key, pk));
+      pk.dataset.mode = mode;
+      pk.setAttribute('aria-label', `Add ${MODES[mode].label} tonality`);
+      pk.innerHTML = `<span class="packet-key">${MODES[mode].label}</span><span class="packet-sub">${MODES[mode].mood}</span>`;
+      pk.addEventListener('pointerdown', (ev) => startPacketDrag(ev, mode, pk));
       pk.addEventListener('keydown', (ev) => {
         if (ev.key === 'Enter' || ev.key === ' ') {
           ev.preventDefault();
-          tryAdd(key, pk);
+          tryAdd(mode, pk);
         }
       });
       return pk;
@@ -218,17 +237,21 @@ function buildShelf() {
   );
 }
 
-function tryAdd(key, pk) {
+function tryAdd(mode, pk) {
   if (pk.getAttribute('aria-disabled') === 'true') {
-    flashHint(panels.length >= MAX_PANELS ? 'Three keys is the max — remove one first.' : `${key} major is already growing.`);
+    flashHint(
+      panels.length >= MAX_PANELS
+        ? 'Three tonalities is the max — remove one first.'
+        : `${tonic} ${modeLabel(mode)} is already growing.`
+    );
     return;
   }
-  addKey(key);
+  addMode(mode);
 }
 
 // Pointer-based drag so it works on touch. A short press without moving is a
-// tap (adds the key); dragging shows a ghost and adds when dropped on the plot.
-function startPacketDrag(ev, key, pk) {
+// tap (adds the tonality); dragging shows a ghost and adds when dropped on the plot.
+function startPacketDrag(ev, mode, pk) {
   ev.preventDefault();
   const startX = ev.clientX;
   const startY = ev.clientY;
@@ -259,7 +282,7 @@ function startPacketDrag(ev, key, pk) {
     window.removeEventListener('pointerup', up);
     plot.classList.remove('drop-active');
     if (ghost) ghost.remove();
-    if (!dragging || overPlot(e)) tryAdd(key, pk);
+    if (!dragging || overPlot(e)) tryAdd(mode, pk);
   };
 
   window.addEventListener('pointermove', move);
@@ -323,7 +346,7 @@ function showTooltip(panel, chord, edges) {
   }
   const strongest = pullsFrom(chord.degree, edges)[0];
   const pull = strongest ? `<br><em>${strongest.label}</em>` : '';
-  tooltip.innerHTML = `<strong>${chord.numeral}</strong> · ${chord.name} <span class="tt-key">${panel.key}</span>${pull}`;
+  tooltip.innerHTML = `<strong>${chord.numeral}</strong> · ${chord.name} <span class="tt-key">${tonic} ${modeLabel(panel.mode)}</span>${pull}`;
   const p = panel.graph.positionFor(chord.degree);
   const rect = panel.svg.getBoundingClientRect();
   const box = panel.svg.viewBox.baseVal;
@@ -344,6 +367,19 @@ function flashHint(text) {
 }
 
 // --------------------------------------------------------------- controls --
+function buildTonicPicker() {
+  tonicPicker.replaceChildren(
+    ...KEYS.map((k) => {
+      const o = document.createElement('option');
+      o.value = k;
+      o.textContent = k;
+      return o;
+    })
+  );
+  tonicPicker.value = tonic;
+}
+tonicPicker.addEventListener('change', () => setTonic(tonicPicker.value));
+
 function refreshTimbreLabel() {
   const p = PRESETS[synth.preset];
   timbreBtn.textContent = `${p.icon} ${p.label}`;
@@ -375,14 +411,19 @@ buildShelf();
 synth.setPreset('meadow');
 refreshTimbreLabel();
 
-// Deep-link setup: #keys=C,G,A pre-loads keys (up to three); #play=1,4,5,1
-// auto-plays a progression into the first key. Defaults to a single C.
+// Deep-link setup: #tonic=C sets the shared tonic; #modes=major,minor,dorian
+// pre-loads tonalities (up to three); #play=1,4,5,1 auto-plays a progression
+// into the first panel. Defaults to a single C major.
 const params = new URLSearchParams(location.hash.slice(1));
-const wantedKeys = (params.get('keys') || 'C')
+const wantedTonic = (params.get('tonic') || '').trim();
+if (KEYS.includes(wantedTonic)) tonic = wantedTonic;
+buildTonicPicker();
+
+const wantedModes = (params.get('modes') || 'major')
   .split(',')
-  .map((k) => k.trim())
-  .filter((k) => KEYS.includes(k));
-(wantedKeys.length ? wantedKeys : ['C']).slice(0, MAX_PANELS).forEach(addKey);
+  .map((m) => m.trim().toLowerCase())
+  .filter((m) => MODES[m]);
+(wantedModes.length ? wantedModes : ['major']).slice(0, MAX_PANELS).forEach(addMode);
 paintBed();
 
 const demo = params.get('play');

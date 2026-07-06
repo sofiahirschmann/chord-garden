@@ -249,8 +249,8 @@ select {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-width: 52px;
-  padding: 0.28rem 0.55rem;
+  min-width: 64px;
+  padding: 0.28rem 0.7rem;
   background: linear-gradient(160deg, color-mix(in oklab, var(--cream-hi) 82%, #fff), var(--cream-deep));
   border: 1px dashed var(--paper-line);
   border-radius: 10px;
@@ -273,15 +273,16 @@ select {
 
 .packet-key {
   font-family: var(--font-display);
-  font-size: 1.15rem;
-  line-height: 1;
+  font-size: 0.92rem;
+  line-height: 1.05;
+  white-space: nowrap;
   color: var(--ink);
 }
 
 .packet-sub {
   font-variant-caps: small-caps;
-  letter-spacing: 0.08em;
-  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  font-size: 0.66rem;
   color: var(--ink-soft);
 }
 

@@ -71,7 +71,7 @@ export function createGraph(svg, { onPlant, onHover } = {}) {
     return { d: `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}` };
   }
 
-  function render(nextChords, edges) {
+  function render(nextChords, edges, label = {}) {
     chords = nextChords;
     layerBg.replaceChildren();
     layerVines.replaceChildren();
@@ -79,16 +79,15 @@ export function createGraph(svg, { onPlant, onHover } = {}) {
     layerBursts.replaceChildren();
     positions = new Map(chords.map((c) => [c.degree, positionFor(c.degree)]));
 
-    // A faint circle-of-fifths guide ring behind the nodes, and the tonic
-    // letter as a watermark at its heart — the empty center becomes the
-    // name of the key this garden grows in.
+    // A faint circle-of-fifths guide ring behind the nodes, and the tonality
+    // as a watermark at its heart — the empty center names the tonic and mode
+    // this garden grows in.
     layerBg.appendChild(el('circle', { class: 'ring-guide', cx: CENTER, cy: CENTER, r: RING_R }));
-    const tonic = chords[0].noteNames[0];
     const wm = el('text', { class: 'key-watermark', x: CENTER, y: CENTER });
-    wm.textContent = tonic;
+    wm.textContent = label.tonic ?? chords[0].noteNames[0];
     layerBg.appendChild(wm);
     const wmSub = el('text', { class: 'key-watermark-sub', x: CENTER, y: CENTER + 92 });
-    wmSub.textContent = 'major';
+    wmSub.textContent = label.mode ?? 'major';
     layerBg.appendChild(wmSub);
     edgeEls = [];
     nodeEls = new Map();

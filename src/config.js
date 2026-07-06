@@ -5,11 +5,13 @@
 // V7→I is the strongest pull in tonal music, the deceptive cadence is a real
 // but weaker pull, and falling-fifth root motion is the baseline current.
 export const TENSION = {
-  DOMINANT_SEVENTH_RESOLUTION: 1.0, // V7 → I
-  DOMINANT_RESOLUTION: 0.85, //        V  → I
+  DOMINANT_SEVENTH_RESOLUTION: 1.0, // V7 → I  (major/lydian: has the tritone)
+  DOMINANT_RESOLUTION: 0.85, //        V  → I  (major dominant triad)
   LEADING_TONE: 0.7, //                vii° → I
   PREDOMINANT_II: 0.55, //             ii → V
+  MODAL_DOMINANT: 0.5, //              v  → i  (minor/modal: gentler, no leading tone)
   PREDOMINANT_IV: 0.5, //              IV → V
+  SUBTONIC: 0.45, //                   ♭VII → i (modal cadence from below)
   DECEPTIVE: 0.4, //                   V  → vi
   PLAGAL: 0.3, //                      IV → I
   FIFTHS_BASELINE: 0.2, //             any other falling-fifth root motion

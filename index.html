@@ -30,6 +30,10 @@
         <h1>Chord Garden</h1>
         <p id="hint">Plant a chord. Feed it music to make it grow.</p>
         <div id="controls">
+          <label class="control">
+            <span class="control-label">Tonic</span>
+            <select id="tonic-picker" aria-label="Tonic note for every panel"></select>
+          </label>
           <button id="timbre-toggle" class="control" type="button" aria-label="Change instrument sound"></button>
           <button id="replay" class="control" type="button" aria-label="Replay your garden">Replay</button>
           <button id="clear" class="control" type="button" aria-label="Clear the garden">Clear</button>
@@ -37,7 +41,7 @@
       </header>
 
       <main id="stage">
-        <div id="shelf" aria-label="Key seed packets — drag one onto the plot, or tap to add"></div>
+        <div id="shelf" aria-label="Tonality seed packets — drag one onto the plot, or tap to add"></div>
         <div id="plot" aria-label="Your keys — up to three at once">
           <p id="plot-empty" hidden>Drag a seed packet here to grow a key.</p>
         </div>

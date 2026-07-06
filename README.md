@@ -34,16 +34,20 @@ audio library. The only dependency is Vite.
   thickest = strongest; deny a cadence and the tension lingers and warms the sky.
 - **Replay waters the bed** — each pass feeds every plant, so replaying a good
   progression a few times matures the whole garden.
-- **Grow up to three keys at once.** Drag a **seed packet** from the shelf onto
-  the plot (or tap it) to add that key's trellis; an × removes it. Each key is its
-  own tonal world with its own tension and resolution, but every plant grows in the
-  one shared soil bed — handy for hearing the same chord's role in different keys.
+- **Grow up to three tonalities at once.** Drag a **seed packet** from the shelf
+  onto the plot (or tap it) to add that mode's trellis — major, minor, dorian,
+  mixolydian, lydian, phrygian — and pick the shared **tonic**. Every panel is the
+  same tonic in a different mode, so the chords themselves change and you hear it:
+  C major's home chord is a bright major, C minor's is a dark minor, mixolydian
+  brings a ♭VII. Each is its own tonal world (its own tension and resolution) but
+  all plants share one bed. (Transposing to a different *letter* mostly just moves
+  the same music up or down — the mode is what actually changes the sound.)
 - **Swap the instrument** (*Meadow* pad / *Music box*) or **Clear** the bed. Hover
   any chord for the theory behind its strongest pull.
 
-You can deep-link a setup to watch it grow on load: `#keys=C,G,A` pre-loads keys
-and `#play=2,5,1,4,5,1` plays a progression (scale degrees 1–7) into the first key —
-e.g. `…/chord-garden/#keys=C,G&play=2,5,1`.
+You can deep-link a setup to watch it grow on load: `#tonic=C&modes=major,minor,dorian`
+pre-loads tonalities and `#play=2,5,1,4,5,1` plays a progression (scale degrees 1–7)
+into the first panel — e.g. `…/chord-garden/#tonic=C&modes=major,minor&play=2,5,1`.
 
 ## How it works
 
@@ -83,13 +87,21 @@ the point:
 | `DOMINANT_RESOLUTION` | V → I | 0.85 |
 | `LEADING_TONE` | vii° → I | 0.7 |
 | `PREDOMINANT_II` | ii → V | 0.55 |
+| `MODAL_DOMINANT` | v → i (minor/modal) | 0.5 |
 | `PREDOMINANT_IV` | IV → V | 0.5 |
+| `SUBTONIC` | ♭VII → i (modal cadence) | 0.45 |
 | `DECEPTIVE` | V → vi | 0.4 |
 | `PLAGAL` | IV → I | 0.3 |
 | `FIFTHS_BASELINE` | any other falling-fifth root motion | 0.2 |
 
-`theory.js` is pure — no audio, no DOM — and is unit-tested: chord spellings
-across all twelve keys, and the weight ordering `V7→I > V→vi > baseline`. The
+The model generalizes across **modes**: chord quality is read from intervals and
+the rules from each chord's relationship to the tonic, so the same engine describes
+major, minor, dorian, mixolydian, lydian, and phrygian. It captures real
+differences — natural minor has no leading-tone dominant, so its pull home
+(`MODAL_DOMINANT` / `SUBTONIC`) is genuinely weaker than major's `V7→I`.
+
+`theory.js` is pure — no audio, no DOM — and is unit-tested: chord spellings across
+keys and modes, and that a minor key's cadence is weaker than a major key's. The
 synth never touches theory and the renderers never compute it.
 
 ### Growth is the reward
@@ -131,7 +143,7 @@ npm run preview  # serve the build
 
 | File | Role |
 | --- | --- |
-| [`src/theory.js`](src/theory.js) | The brain: chords, Roman numerals, tension edges. Pure, tested. |
+| [`src/theory.js`](src/theory.js) | The brain: scales/chords/numerals across modes, and the interval-derived tension model. Pure, tested. |
 | [`src/synth.js`](src/synth.js) | The instrument: voice pool, ADSR, compressor, reverb. |
 | [`src/graph.js`](src/graph.js) | The trellis: SVG ring, vine weights, pull/pulse motion. |
 | [`src/garden.js`](src/garden.js) | State + growth model (plant / feed / water) and the incremental bed renderer. |
