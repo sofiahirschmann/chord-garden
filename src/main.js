@@ -63,17 +63,18 @@ function paintBed(growingId) {
 
 // ---------------------------------------------------------------- plant ---
 let lastDegree = null;
-let lastBorn = null; // the record from the most recent plant() — hold feeds it
+let current = null; // the plant currently growing; taps feed it until it's full
 
-// Plant (birth) a chord: sound it now, decide whether it resolved the last
-// one (which nourishes the new plant), sprout it, and throb its pulls.
+// A tap on a chord: sound it, then either GROW the current plant (if this tap
+// is the same chord and it isn't full yet) or SOW a new one. A new plant that
+// resolves the previous chord is nourished with a growth burst.
 function plant(degree) {
   synth.unlock();
   const chord = garden.chordFor(degree);
 
   // Did this chord answer the pull the last one set up?
   let resolved = null;
-  if (lastDegree !== null) {
+  if (lastDegree !== null && lastDegree !== degree) {
     const edge = garden.edges.find((e) => e.from === lastDegree && e.to === degree);
     if (edge) {
       if (edge.rule === 'DECEPTIVE') resolved = 'deceptive';
@@ -81,8 +82,14 @@ function plant(degree) {
     }
   }
 
-  const record = garden.plant(degree, { resolved });
-  lastBorn = record;
+  let record;
+  if (current && current.degree === degree && current.growth < 0.999) {
+    record = garden.feed(current, GROWTH.tapEnergy); // keep tapping to grow it
+  } else {
+    record = garden.plant(degree, { resolved }); // full, or a new chord → sow
+    current = record;
+  }
+
   synth.playChord(chord.midi, 0, PLANT_SOUND_SECONDS);
   graph.highlightFrom(degree);
   paintBed(record.id);
@@ -134,41 +141,6 @@ function nourish(degree, plantId) {
   } catch {
     /* cosmetic only — never let a mote break planting */
   }
-}
-
-// ------------------------------------------------------ hold-to-grow -------
-// The instant plant on pointer-down already sounded the chord and sowed a
-// sprout; holding then feeds that plant so it grows the longer you sustain.
-let pressStart = null;
-let pressDegree = null;
-
-trellisSvg.addEventListener(
-  'pointerdown',
-  (ev) => {
-    const node = ev.target.closest('.node');
-    if (!node) return;
-    pressStart = performance.now();
-    pressDegree = degreeOfNode(node);
-  },
-  true
-);
-
-function endPress() {
-  if (pressStart === null) return;
-  const hold = (performance.now() - pressStart) / 1000;
-  if (hold > 0.28 && lastBorn && lastBorn.degree === pressDegree) {
-    garden.feed(lastBorn, hold * GROWTH.holdEnergyPerSec);
-    paintBed(lastBorn.id);
-  }
-  pressStart = null;
-  pressDegree = null;
-}
-window.addEventListener('pointerup', endPress);
-window.addEventListener('pointercancel', endPress);
-
-function degreeOfNode(node) {
-  const idx = [...node.parentNode.children].indexOf(node);
-  return garden.chords[idx]?.degree ?? null;
 }
 
 // ---------------------------------------------------------------- replay ---
@@ -267,6 +239,7 @@ function buildKeyPicker() {
 keyPicker.addEventListener('change', () => {
   garden.setKey(keyPicker.value);
   lastDegree = null;
+  current = null;
   tensionTarget = 0;
   paintGraph();
 });
@@ -287,7 +260,7 @@ replayBtn.addEventListener('click', replay);
 clearBtn.addEventListener('click', () => {
   garden.clear();
   lastDegree = null;
-  lastBorn = null;
+  current = null;
   tensionTarget = 0;
   graph.clearHighlight();
   bed.clear();

@@ -25,11 +25,11 @@ audio library. The only dependency is Vite.
 
 ## Play
 
-- **Click a blossom** on the trellis to plant that chord — it sprouts in the bed.
-  **Hold** to feed it so it grows taller.
-- **Resolve to grow.** Play a chord that answers the previous one's pull (a pollen
-  burst fires down the vine) and the new plant gets a growth burst. Keep resolving
-  and the bed flourishes.
+- **Tap a blossom** on the trellis to sprout that chord in the bed. **Keep tapping
+  the same chord** to grow that one plant; once it's fully grown, the next tap sows
+  a fresh one.
+- **Resolve for a burst.** Sowing a chord that answers the previous one's pull (a
+  pollen burst fires down the vine) gives the new plant a head start on growth.
 - **Watch the vines.** The chord you just planted lights its outgoing pulls,
   thickest = strongest; deny a cadence and the tension lingers and warms the sky.
 - **Replay waters the bed** — each pass feeds every plant, so replaying a good
@@ -91,10 +91,11 @@ synth never touches theory and the renderers never compute it.
 
 Each plant carries a continuous `growth` (0..1) that's a smooth function of the
 energy it's been fed ([`src/config.js`](src/config.js) `growthFromEnergy`), so it
-grows visibly rather than snapping. Energy comes only from musical acts: a birth
-sprouts it, **holding** feeds it, a **resolution** into it (a real cadence, decided
-by the same tension edges the trellis draws) gives a growth burst, and each
-**Replay** pass waters the whole bed. Plants are generative
+grows visibly rather than snapping. Energy comes only from musical acts: the first
+tap sprouts a plant, **each further tap of the same chord** feeds it, a
+**resolution** into a new plant (a real cadence, decided by the same tension edges
+the trellis draws) gives it a growth burst, and each **Replay** pass waters the
+whole bed. A plant grows until it's full, then the next tap sows a new one. Plants are generative
 ([`src/plants.js`](src/plants.js)): species by chord quality, with leaf/frond/
 bloom counts and heights all interpolated by growth and a per-plant seed so no two
 are alike — leafy species (fern, succulent) never flower; flowering ones only bloom

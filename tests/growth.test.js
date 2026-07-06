@@ -31,16 +31,18 @@ test('a resolution burst grows a plant more than a bare birth', () => {
   assert.equal(growthStage(resolved), 'mature');
 });
 
-test('holding a chord feeds it toward maturity', () => {
+test('repeated taps grow one plant from a sprout to full', () => {
+  // first tap sprouts; each further tap of the same chord adds tapEnergy
   let energy = GROWTH.birthEnergy;
-  energy += GROWTH.holdEnergyPerSec * VISUALish();
-  assert.ok(growthFromEnergy(energy) > growthFromEnergy(GROWTH.birthEnergy));
+  assert.equal(growthStage(growthFromEnergy(energy)), 'sprout', 'one tap is a sprout');
+  let taps = 1;
+  while (growthFromEnergy(energy) < 0.999 && taps < 20) {
+    energy += GROWTH.tapEnergy;
+    taps++;
+  }
+  assert.ok(growthFromEnergy(energy) >= 0.999, 'enough taps reach full growth');
+  assert.ok(taps >= 3 && taps <= 6, `full in a handful of taps (was ${taps})`);
 });
-
-// a full 1.6s hold, mirroring config.VISUAL.holdGrowSeconds
-function VISUALish() {
-  return 1.6;
-}
 
 test('every chord quality maps to a species, and leafy species never flower', () => {
   for (const q of ['maj', 'min', 'dim', 'dom7']) {

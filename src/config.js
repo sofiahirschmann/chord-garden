@@ -75,11 +75,11 @@ export const VISUAL = {
 // growth (0..1) is a smooth function of energy so a plant grows visibly rather
 // than snapping between forms.
 export const GROWTH = {
-  birthEnergy: 0.32, // a fresh sprout the moment a chord is planted
-  resolutionBurst: 0.5, // extra energy when this chord RESOLVES the last one
-  deceptiveBurst: 0.14, // a denied cadence still nourishes a little
-  holdEnergyPerSec: 0.7, // sustaining a chord feeds the plant it just birthed
-  replayFeed: 0.18, // each Replay pass waters every plant that sounds
+  birthEnergy: 0.22, // a fresh sprout on the first tap of a new plant
+  tapEnergy: 0.3, // each further tap of the SAME chord grows that plant
+  resolutionBurst: 0.35, // bonus when a new plant's chord RESOLVES the last one
+  deceptiveBurst: 0.12, // a denied cadence still nourishes a little
+  replayFeed: 0.15, // each Replay pass waters every plant that sounds
   energyForFull: 1.1, // energy at which growth reaches 1.0 (mature + bloom)
   maxPlants: 24, // the bed prunes the oldest beyond this
 };
