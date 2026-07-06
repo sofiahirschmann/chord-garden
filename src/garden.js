@@ -1,17 +1,14 @@
-// Garden state: the plants growing in the bed, the current key, and the
-// growth model. Music is the food — planting births a plant, holding and
-// resolving feed it, replaying waters the whole bed. Owns no audio and no
-// theory math; it holds records and drives the bed renderer in plants.js.
+// Garden state: the plants growing in the shared soil bed, and the growth
+// model. Music is the food — a tap births or grows a plant, resolving feeds
+// it, replaying waters the bed. Key-agnostic: each plant carries everything
+// it needs (quality, midi, which key panel sowed it), so several keys can
+// share one bed. Owns no audio and no theory math.
 
-import { diatonicChords, tensionEdges } from './theory.js';
 import { createPlant, el } from './plants.js';
 import { GROWTH, SPECIES, growthFromEnergy } from './config.js';
 
-export function createGarden(initialKey = 'C') {
-  let key = initialKey;
-  let chords = diatonicChords(key);
-  let edges = tensionEdges(chords);
-  const plants = []; // { id, degree, chord, quality, species, energy, growth, seed }
+export function createGarden() {
+  const plants = []; // { id, panelId, degree, quality, species, name, midi, energy, growth, seed }
   let idCounter = 1;
 
   const bumpGrowth = (rec) => {
@@ -20,40 +17,26 @@ export function createGarden(initialKey = 'C') {
   };
 
   return {
-    get key() {
-      return key;
-    },
-    get chords() {
-      return chords;
-    },
-    get edges() {
-      return edges;
-    },
     get plants() {
       return plants;
     },
-    chordFor: (degree) => chords.find((c) => c.degree === degree),
 
-    setKey(next) {
-      key = next;
-      chords = diatonicChords(key);
-      edges = tensionEdges(chords);
-    },
-
-    // Plant (birth) a chord. `resolved` is 'resolve' | 'deceptive' | null,
-    // decided by main from the tension edge into this chord — a real cadence
-    // nourishes the new plant with a growth burst.
-    plant(degree, { resolved = null } = {}) {
-      const chord = chords.find((c) => c.degree === degree);
+    // Plant (birth) a chord. `chord` is a theory chord object; `resolved` is
+    // 'resolve' | 'deceptive' | null, decided by main from the tension edge
+    // into this chord — a real cadence nourishes the new plant with a burst.
+    // `panelId` tags which key sowed it.
+    plant(chord, { resolved = null, panelId = null } = {}) {
       let energy = GROWTH.birthEnergy;
       if (resolved === 'resolve') energy += GROWTH.resolutionBurst;
       else if (resolved === 'deceptive') energy += GROWTH.deceptiveBurst;
       const rec = bumpGrowth({
         id: idCounter++,
-        degree,
-        chord,
+        panelId,
+        degree: chord.degree,
         quality: chord.quality,
         species: SPECIES[chord.quality].kind,
+        name: chord.name,
+        midi: chord.midi,
         energy,
         growth: 0,
         seed: (idCounter * 2654435761) >>> 0,

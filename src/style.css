@@ -217,7 +217,7 @@ select {
   border-radius: 8px;
 }
 
-/* ------------------------------------------------------------------ stage */
+/* ------------------------------------------------------- stage: shelf + plot */
 
 #stage {
   position: relative;
@@ -225,15 +225,167 @@ select {
   flex: 1;
   min-height: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.5rem;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.35rem clamp(0.5rem, 2vw, 1.5rem) 0.15rem;
 }
 
-#trellis {
-  width: min(92vw, 76vh, 840px);
+/* the seed-packet shelf: a scrollable row of keys to drag onto the plot */
+#shelf {
+  flex: none;
+  display: flex;
+  gap: 0.45rem;
+  align-items: stretch;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.15rem 0.1rem 0.35rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--paper-line) transparent;
+}
+
+.packet {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  padding: 0.28rem 0.55rem;
+  background: linear-gradient(160deg, color-mix(in oklab, var(--cream-hi) 82%, #fff), var(--cream-deep));
+  border: 1px dashed var(--paper-line);
+  border-radius: 10px;
+  cursor: grab;
+  touch-action: pan-x; /* horizontal swipe scrolls the shelf; a downward drag lifts the packet */
+  user-select: none;
+  -webkit-user-select: none;
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--cream-deep) 70%, transparent);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.2s ease;
+}
+
+.packet:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px color-mix(in oklab, var(--ink) 14%, transparent);
+}
+
+.packet:active {
+  cursor: grabbing;
+}
+
+.packet-key {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.packet-sub {
+  font-variant-caps: small-caps;
+  letter-spacing: 0.08em;
+  font-size: 0.68rem;
+  color: var(--ink-soft);
+}
+
+.packet.used {
+  opacity: 0.38;
+}
+
+.packet[aria-disabled='true'] {
+  cursor: default;
+}
+
+.packet[aria-disabled='true']:hover {
+  transform: none;
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--cream-deep) 70%, transparent);
+}
+
+.packet-ghost {
+  position: fixed;
+  z-index: 9;
+  transform: translate(-50%, -50%) rotate(-4deg);
+  pointer-events: none;
+  opacity: 0.92;
+  box-shadow: 0 8px 22px color-mix(in oklab, var(--ink) 24%, transparent);
+}
+
+/* the plot: up to three key panels, and the drop target for packets */
+#plot {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: clamp(0.4rem, 2vw, 1.1rem);
+  overflow-x: auto;
+  border-radius: 14px;
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+
+#plot.drop-active {
+  background: color-mix(in oklab, var(--moss) 15%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--fern) 45%, transparent);
+}
+
+#plot-empty {
+  margin: auto;
+  color: var(--ink-soft);
+  font-style: italic;
+  font-size: 1.05rem;
+  text-align: center;
+}
+
+.panel {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 230px;
+  max-width: 560px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.panel-trellis {
+  width: 100%;
   height: 100%;
   overflow: visible;
+}
+
+.panel-remove {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  z-index: 4;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--paper-line);
+  background: color-mix(in oklab, var(--cream-hi) 70%, #fff);
+  color: var(--ink-soft);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.panel:hover .panel-remove,
+.panel-remove:focus-visible {
+  opacity: 1;
+}
+
+.panel-remove:hover {
+  background: #fff;
+  color: var(--poppy);
+}
+
+@media (hover: none) {
+  .panel-remove {
+    opacity: 0.75;
+  }
 }
 
 /* --- background: guide ring + key watermark ------------------------------*/
@@ -641,6 +793,12 @@ select {
   font-weight: 400;
 }
 
+#tooltip .tt-key {
+  font-variant-caps: small-caps;
+  letter-spacing: 0.05em;
+  color: var(--fern);
+}
+
 /* ----------------------------------------------------------------- mobile */
 
 @media (max-width: 640px) {
@@ -668,16 +826,26 @@ select {
     padding: 0.2rem 0.7rem;
   }
 
-  #trellis {
-    width: min(90vw, 46vh);
+  /* one panel fills the width; a second/third scroll into view */
+  .panel {
+    min-width: min(84vw, 320px);
+  }
+
+  #plot {
+    justify-content: flex-start;
+    scroll-snap-type: x mandatory;
+  }
+
+  .panel {
+    scroll-snap-align: center;
   }
 
   .numeral {
-    font-size: 30px;
+    font-size: 26px;
   }
 
   .chord-name {
-    font-size: 17px;
+    font-size: 15px;
   }
 }
 

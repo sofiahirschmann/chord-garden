@@ -30,10 +30,6 @@
         <h1>Chord Garden</h1>
         <p id="hint">Plant a chord. Feed it music to make it grow.</p>
         <div id="controls">
-          <label class="control">
-            <span class="control-label">Key</span>
-            <select id="key-picker" aria-label="Key"></select>
-          </label>
           <button id="timbre-toggle" class="control" type="button" aria-label="Change instrument sound"></button>
           <button id="replay" class="control" type="button" aria-label="Replay your garden">Replay</button>
           <button id="clear" class="control" type="button" aria-label="Clear the garden">Clear</button>
@@ -41,7 +37,10 @@
       </header>
 
       <main id="stage">
-        <svg id="trellis" role="group" aria-label="Chord trellis — each blossom is a chord you can plant"></svg>
+        <div id="shelf" aria-label="Key seed packets — drag one onto the plot, or tap to add"></div>
+        <div id="plot" aria-label="Your keys — up to three at once">
+          <p id="plot-empty" hidden>Drag a seed packet here to grow a key.</p>
+        </div>
       </main>
 
       <div id="meadow" aria-label="Your garden bed — chords grow here as you play">

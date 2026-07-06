@@ -34,11 +34,16 @@ audio library. The only dependency is Vite.
   thickest = strongest; deny a cadence and the tension lingers and warms the sky.
 - **Replay waters the bed** — each pass feeds every plant, so replaying a good
   progression a few times matures the whole garden.
-- **Change key**, **swap the instrument** (*Meadow* pad / *Music box*), or
-  **Clear** the bed. Hover any chord for the theory behind its strongest pull.
+- **Grow up to three keys at once.** Drag a **seed packet** from the shelf onto
+  the plot (or tap it) to add that key's trellis; an × removes it. Each key is its
+  own tonal world with its own tension and resolution, but every plant grows in the
+  one shared soil bed — handy for hearing the same chord's role in different keys.
+- **Swap the instrument** (*Meadow* pad / *Music box*) or **Clear** the bed. Hover
+  any chord for the theory behind its strongest pull.
 
-You can deep-link a progression to watch it grow on load:
-`…/chord-garden/#play=2,5,1,4,5,1` (scale degrees 1–7).
+You can deep-link a setup to watch it grow on load: `#keys=C,G,A` pre-loads keys
+and `#play=2,5,1,4,5,1` plays a progression (scale degrees 1–7) into the first key —
+e.g. `…/chord-garden/#keys=C,G&play=2,5,1`.
 
 ## How it works
 
@@ -131,5 +136,5 @@ npm run preview  # serve the build
 | [`src/graph.js`](src/graph.js) | The trellis: SVG ring, vine weights, pull/pulse motion. |
 | [`src/garden.js`](src/garden.js) | State + growth model (plant / feed / water) and the incremental bed renderer. |
 | [`src/plants.js`](src/plants.js) | Generative growth-staged plants — species by quality, form by growth. |
-| [`src/main.js`](src/main.js) | Wiring: audio unlock, scheduler, input, growth feeding, the tension loop. |
+| [`src/main.js`](src/main.js) | Wiring: the seed-packet shelf + up to three key panels, audio unlock, scheduler, growth feeding, tension loop. |
 | [`src/config.js`](src/config.js) | Every tunable — timbre, tension weights, growth curve, species, visuals. |

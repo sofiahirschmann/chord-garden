@@ -1,21 +1,24 @@
 // Wiring. Owns the audio-clock lookahead scheduler (for replay), the rAF
-// visual loop (the tension scene), and the input that turns a press-and-hold
-// on a trellis node into a planted, growing chord. Music is the food: planting
-// births a plant, holding and resolving feed it. theory/synth/renderers stay
-// ignorant of each other; this is the only place they meet.
+// visual loop (the tension scene), and the seed-packet shelf that drops up to
+// three key panels onto the plot. Each panel is its own tonal world (its own
+// tension + resolution); every plant they sow grows in one shared soil bed.
+// theory/synth/renderers stay ignorant of each other; this is where they meet.
 
 import { createSynth } from './synth.js';
 import { createGraph } from './graph.js';
 import { createGarden, createBed } from './garden.js';
-import { pullsFrom, KEYS } from './theory.js';
+import { diatonicChords, tensionEdges, pullsFrom, KEYS } from './theory.js';
 import { VISUAL, PRESETS, GROWTH } from './config.js';
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const MAX_PANELS = 3;
+const PLANT_SOUND_SECONDS = 0.7;
 const $ = (sel) => document.querySelector(sel);
 
 const scene = $('#scene');
-const trellisSvg = $('#trellis');
-const bedSvg = $('#meadow-svg');
-const keyPicker = $('#key-picker');
+const shelf = $('#shelf');
+const plot = $('#plot');
+const plotEmpty = $('#plot-empty');
 const timbreBtn = $('#timbre-toggle');
 const replayBtn = $('#replay');
 const clearBtn = $('#clear');
@@ -23,16 +26,15 @@ const tooltip = $('#tooltip');
 const hint = $('#hint');
 
 const synth = createSynth();
-const garden = createGarden('C');
-const bed = createBed(bedSvg);
-
+const garden = createGarden();
+const bed = createBed($('#meadow-svg'));
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const PLANT_SOUND_SECONDS = 0.7;
+
+const panels = []; // { id, key, chords, edges, graph, svg, card, lastDegree }
+let panelSeq = 1;
+let current = null; // { panelId, degree, record } — taps grow this until full
 
 // ---------------------------------------------------------------- scene ---
-// One number tells the whole scene how unresolved it feels. Planting a
-// dominant raises it; resolving lowers it; it decays on its own so a garden
-// left alone drifts back to calm.
 let tension = 0;
 let tensionTarget = 0;
 let lastFrame = performance.now();
@@ -48,34 +50,86 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-// ---------------------------------------------------------------- graph ---
-const graph = createGraph(trellisSvg, {
-  onPlant: (degree) => plant(degree),
-  onHover: (chord, edges) => showTooltip(chord, edges),
-});
-
-function paintGraph() {
-  graph.render(garden.chords, garden.edges);
-}
 function paintBed(growingId) {
   bed.sync(garden.plants, { growingId });
 }
 
+// ---------------------------------------------------------------- panels ---
+function addKey(key) {
+  if (panels.length >= MAX_PANELS) {
+    flashHint('Three keys is the max — remove one to add another.');
+    return false;
+  }
+  if (panels.some((p) => p.key === key)) {
+    flashHint(`${key} major is already on the plot.`);
+    return false;
+  }
+
+  const chords = diatonicChords(key);
+  const edges = tensionEdges(chords);
+
+  const card = document.createElement('div');
+  card.className = 'panel';
+  card.dataset.key = key;
+
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'panel-trellis');
+  svg.setAttribute('role', 'group');
+  svg.setAttribute('aria-label', `${key} major chord trellis`);
+
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'panel-remove';
+  remove.setAttribute('aria-label', `Remove ${key} major`);
+  remove.textContent = '×';
+
+  card.append(svg, remove);
+  plot.insertBefore(card, plotEmpty);
+
+  const panel = { id: panelSeq++, key, chords, edges, svg, card, lastDegree: null, graph: null };
+  panel.graph = createGraph(svg, {
+    onPlant: (degree) => plant(panel, degree),
+    onHover: (chord, e) => showTooltip(panel, chord, e),
+  });
+  panel.graph.render(chords, edges);
+
+  remove.addEventListener('click', () => removeKey(panel));
+  panels.push(panel);
+  refreshPlot();
+  return true;
+}
+
+function removeKey(panel) {
+  panel.card.remove();
+  const i = panels.indexOf(panel);
+  if (i >= 0) panels.splice(i, 1);
+  if (current && current.panelId === panel.id) current = null;
+  refreshPlot();
+}
+
+function refreshPlot() {
+  plot.dataset.count = panels.length;
+  plotEmpty.hidden = panels.length > 0;
+  const keysOnPlot = new Set(panels.map((p) => p.key));
+  const full = panels.length >= MAX_PANELS;
+  shelf.querySelectorAll('.packet').forEach((pk) => {
+    const used = keysOnPlot.has(pk.dataset.key);
+    pk.classList.toggle('used', used);
+    pk.setAttribute('aria-disabled', String(used || full));
+  });
+}
+
 // ---------------------------------------------------------------- plant ---
-let lastDegree = null;
-let current = null; // the plant currently growing; taps feed it until it's full
-
-// A tap on a chord: sound it, then either GROW the current plant (if this tap
-// is the same chord and it isn't full yet) or SOW a new one. A new plant that
-// resolves the previous chord is nourished with a growth burst.
-function plant(degree) {
+// A tap on a chord in a panel: sound it, then either GROW the current plant
+// (same panel + chord, not yet full) or SOW a new one. A new plant that
+// resolves this panel's previous chord gets a growth burst.
+function plant(panel, degree) {
   synth.unlock();
-  const chord = garden.chordFor(degree);
+  const chord = panel.chords.find((c) => c.degree === degree);
 
-  // Did this chord answer the pull the last one set up?
   let resolved = null;
-  if (lastDegree !== null && lastDegree !== degree) {
-    const edge = garden.edges.find((e) => e.from === lastDegree && e.to === degree);
+  if (panel.lastDegree !== null && panel.lastDegree !== degree) {
+    const edge = panel.edges.find((e) => e.from === panel.lastDegree && e.to === degree);
     if (edge) {
       if (edge.rule === 'DECEPTIVE') resolved = 'deceptive';
       else if (edge.to === 1) resolved = 'resolve';
@@ -83,70 +137,140 @@ function plant(degree) {
   }
 
   let record;
-  if (current && current.degree === degree && current.growth < 0.999) {
-    record = garden.feed(current, GROWTH.tapEnergy); // keep tapping to grow it
+  if (current && current.panelId === panel.id && current.degree === degree && current.record.growth < 0.999) {
+    record = garden.feed(current.record, GROWTH.tapEnergy);
   } else {
-    record = garden.plant(degree, { resolved }); // full, or a new chord → sow
-    current = record;
+    record = garden.plant(chord, { resolved, panelId: panel.id });
+    current = { panelId: panel.id, degree, record };
   }
 
   synth.playChord(chord.midi, 0, PLANT_SOUND_SECONDS);
-  graph.highlightFrom(degree);
+  panel.graph.highlightFrom(degree);
   paintBed(record.id);
-  nourish(degree, record.id);
+  nourish(panel, degree, record.id);
 
   if (resolved === 'deceptive') {
-    graph.resolve(lastDegree, degree, 'deceptive');
+    panel.graph.resolve(panel.lastDegree, degree, 'deceptive');
     tensionTarget = Math.max(tensionTarget, 0.45);
     flashHint('the deceptive cadence — home’s shadow, not home');
   } else if (resolved === 'resolve') {
-    graph.resolve(lastDegree, degree, 'resolve');
+    panel.graph.resolve(panel.lastDegree, degree, 'resolve');
     tensionTarget = 0;
     flashHint('resolved home — the tonic flourishes');
   }
 
-  // This chord's own strongest outgoing pull becomes the new tension.
-  const strongest = pullsFrom(degree, garden.edges)[0];
+  const strongest = pullsFrom(degree, panel.edges)[0];
   if (strongest) tensionTarget = Math.max(tensionTarget, strongest.weight * 0.9);
 
-  lastDegree = degree;
+  panel.lastDegree = degree;
 }
 
-// A soft mote of light drifts from the trellis node down into the bed and
+// A soft mote of light drifts from the tapped node down into the bed and
 // settles on the plant it just fed — music, made visible as nourishment.
-function nourish(degree, plantId) {
+function nourish(panel, degree, plantId) {
   if (reduceMotion.matches) return;
   try {
     const target = bed.elementFor(plantId);
     if (!target) return;
-    const p = graph.positionFor(degree);
-    const tr = trellisSvg.getBoundingClientRect();
-    const from = { x: tr.left + (p.x / 1000) * tr.width, y: tr.top + (p.y / 1000) * tr.height };
-    const box = target.getBoundingClientRect();
-    const to = { x: box.left + box.width / 2, y: box.top + box.height * 0.35 };
+    const p = panel.graph.positionFor(degree);
+    const tr = panel.svg.getBoundingClientRect();
+    const box = panel.svg.viewBox.baseVal;
+    const from = { x: tr.left + (p.x / box.width) * tr.width, y: tr.top + (p.y / box.height) * tr.height };
+    const tb = target.getBoundingClientRect();
+    const to = { x: tb.left + tb.width / 2, y: tb.top + tb.height * 0.35 };
 
     const mote = document.createElement('div');
     mote.className = 'nourish-mote';
     mote.style.left = `${from.x}px`;
     mote.style.top = `${from.y}px`;
     document.body.appendChild(mote);
-    const anim = mote.animate(
+    mote.animate(
       [
         { transform: 'translate(-50%, -50%) scale(0.6)', opacity: 0.9 },
         { transform: `translate(${(to.x - from.x).toFixed(1)}px, ${(to.y - from.y).toFixed(1)}px) scale(1.1)`, opacity: 0 },
       ],
       { duration: 620, easing: 'cubic-bezier(0.4, 0.1, 0.5, 1)' }
-    );
-    anim.onfinish = () => mote.remove();
+    ).onfinish = () => mote.remove();
   } catch {
     /* cosmetic only — never let a mote break planting */
   }
 }
 
+// --------------------------------------------------------- seed packets ---
+function buildShelf() {
+  shelf.replaceChildren(
+    ...KEYS.map((key) => {
+      const pk = document.createElement('button');
+      pk.type = 'button';
+      pk.className = 'packet';
+      pk.dataset.key = key;
+      pk.setAttribute('aria-label', `Add ${key} major`);
+      pk.innerHTML = `<span class="packet-key">${key}</span><span class="packet-sub">major</span>`;
+      pk.addEventListener('pointerdown', (ev) => startPacketDrag(ev, key, pk));
+      pk.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          tryAdd(key, pk);
+        }
+      });
+      return pk;
+    })
+  );
+}
+
+function tryAdd(key, pk) {
+  if (pk.getAttribute('aria-disabled') === 'true') {
+    flashHint(panels.length >= MAX_PANELS ? 'Three keys is the max — remove one first.' : `${key} major is already growing.`);
+    return;
+  }
+  addKey(key);
+}
+
+// Pointer-based drag so it works on touch. A short press without moving is a
+// tap (adds the key); dragging shows a ghost and adds when dropped on the plot.
+function startPacketDrag(ev, key, pk) {
+  ev.preventDefault();
+  const startX = ev.clientX;
+  const startY = ev.clientY;
+  let ghost = null;
+  let dragging = false;
+
+  const overPlot = (e) => {
+    const r = plot.getBoundingClientRect();
+    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  };
+
+  const move = (e) => {
+    if (!dragging && Math.hypot(e.clientX - startX, e.clientY - startY) > 6) {
+      dragging = true;
+      ghost = pk.cloneNode(true);
+      ghost.classList.add('packet-ghost');
+      document.body.appendChild(ghost);
+    }
+    if (ghost) {
+      ghost.style.left = `${e.clientX}px`;
+      ghost.style.top = `${e.clientY}px`;
+      plot.classList.toggle('drop-active', overPlot(e) && panels.length < MAX_PANELS);
+    }
+  };
+
+  const up = (e) => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    plot.classList.remove('drop-active');
+    if (ghost) ghost.remove();
+    if (!dragging || overPlot(e)) tryAdd(key, pk);
+  };
+
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+}
+
 // ---------------------------------------------------------------- replay ---
-// Replays the planted sequence on the AUDIO clock with a lookahead scheduler
+// Replays every plant in the bed on the AUDIO clock with a lookahead scheduler
 // — never setTimeout for anything the ear judges. Each pass waters the plants
-// as their chords sound, so replaying a good progression matures the bed.
+// as their chords sound. Plants carry their own midi + panel, so replay works
+// across all keys on the plot.
 let replaying = false;
 
 function replay() {
@@ -156,14 +280,7 @@ function replay() {
   replaying = true;
   replayBtn.textContent = 'Replaying…';
 
-  const seq = plants.map((r) => ({
-    id: r.id,
-    rec: r,
-    midi: garden.chordFor(r.degree).midi,
-    degree: r.degree,
-    dur: 0.35 + r.growth * 1.1,
-  }));
-
+  const seq = plants.map((r) => ({ rec: r, midi: r.midi, dur: 0.35 + r.growth * 1.1 }));
   const startClock = synth.now() + 0.15;
   let t = startClock;
   const times = seq.map((s) => {
@@ -173,6 +290,7 @@ function replay() {
   });
   const endClock = t + 0.6;
 
+  const panelOf = (id) => panels.find((p) => p.id === id);
   let scheduled = 0;
   let visual = 0;
   const { lookahead, interval } = synth.scheduler;
@@ -183,9 +301,10 @@ function replay() {
       scheduled++;
     }
     while (visual < seq.length && times[visual] <= clock) {
-      graph.highlightFrom(seq[visual].degree);
-      garden.feed(seq[visual].rec, GROWTH.replayFeed); // watering
-      paintBed(seq[visual].id);
+      const rec = seq[visual].rec;
+      panelOf(rec.panelId)?.graph.highlightFrom(rec.degree);
+      garden.feed(rec, GROWTH.replayFeed);
+      paintBed(rec.id);
       visual++;
     }
     if (clock > endClock) {
@@ -197,22 +316,23 @@ function replay() {
 }
 
 // ---------------------------------------------------------------- tooltip --
-function showTooltip(chord, edges) {
+function showTooltip(panel, chord, edges) {
   if (!chord) {
     tooltip.hidden = true;
     return;
   }
   const strongest = pullsFrom(chord.degree, edges)[0];
   const pull = strongest ? `<br><em>${strongest.label}</em>` : '';
-  tooltip.innerHTML = `<strong>${chord.numeral}</strong> · ${chord.name}${pull}`;
-  const p = graph.positionFor(chord.degree);
-  const rect = trellisSvg.getBoundingClientRect();
-  const sx = rect.left + (p.x / 1000) * rect.width;
-  const sy = rect.top + (p.y / 1000) * rect.height;
+  tooltip.innerHTML = `<strong>${chord.numeral}</strong> · ${chord.name} <span class="tt-key">${panel.key}</span>${pull}`;
+  const p = panel.graph.positionFor(chord.degree);
+  const rect = panel.svg.getBoundingClientRect();
+  const box = panel.svg.viewBox.baseVal;
+  const sx = rect.left + (p.x / box.width) * rect.width;
+  const sy = rect.top + (p.y / box.height) * rect.height;
   tooltip.hidden = false;
   const tw = tooltip.offsetWidth;
   tooltip.style.left = `${Math.max(8, Math.min(window.innerWidth - tw - 8, sx - tw / 2))}px`;
-  tooltip.style.top = `${sy + rect.height * 0.075 + 12}px`;
+  tooltip.style.top = `${sy + rect.height * 0.06 + 10}px`;
 }
 
 let hintTimer = null;
@@ -224,26 +344,6 @@ function flashHint(text) {
 }
 
 // --------------------------------------------------------------- controls --
-function buildKeyPicker() {
-  keyPicker.replaceChildren(
-    ...KEYS.map((k) => {
-      const o = document.createElement('option');
-      o.value = k;
-      o.textContent = `${k} major`;
-      return o;
-    })
-  );
-  keyPicker.value = garden.key;
-}
-
-keyPicker.addEventListener('change', () => {
-  garden.setKey(keyPicker.value);
-  lastDegree = null;
-  current = null;
-  tensionTarget = 0;
-  paintGraph();
-});
-
 function refreshTimbreLabel() {
   const p = PRESETS[synth.preset];
   timbreBtn.textContent = `${p.icon} ${p.label}`;
@@ -259,27 +359,34 @@ timbreBtn.addEventListener('click', () => {
 replayBtn.addEventListener('click', replay);
 clearBtn.addEventListener('click', () => {
   garden.clear();
-  lastDegree = null;
   current = null;
   tensionTarget = 0;
-  graph.clearHighlight();
+  panels.forEach((p) => {
+    p.graph.clearHighlight();
+    p.lastDegree = null;
+  });
   bed.clear();
 });
 
 window.addEventListener('resize', () => paintBed());
 
 // ------------------------------------------------------------------ boot ---
-buildKeyPicker();
+buildShelf();
 synth.setPreset('meadow');
 refreshTimbreLabel();
-paintGraph();
+
+// Deep-link setup: #keys=C,G,A pre-loads keys (up to three); #play=1,4,5,1
+// auto-plays a progression into the first key. Defaults to a single C.
+const params = new URLSearchParams(location.hash.slice(1));
+const wantedKeys = (params.get('keys') || 'C')
+  .split(',')
+  .map((k) => k.trim())
+  .filter((k) => KEYS.includes(k));
+(wantedKeys.length ? wantedKeys : ['C']).slice(0, MAX_PANELS).forEach(addKey);
 paintBed();
 
-// Deep-link demo: #play=1,4,5,1 auto-plants a progression a beat apart, so a
-// link (or a screenshot) shows the bed mid-growth. Purely visual until the
-// viewer clicks — audio still waits for their gesture.
-const demo = new URLSearchParams(location.hash.slice(1)).get('play');
-if (demo) {
+const demo = params.get('play');
+if (demo && panels[0]) {
   const seq = demo.split(',').map((n) => parseInt(n, 10)).filter((d) => d >= 1 && d <= 7);
-  seq.forEach((degree, i) => setTimeout(() => plant(degree), 350 + i * 900));
+  seq.forEach((degree, i) => setTimeout(() => plant(panels[0], degree), 350 + i * 900));
 }
